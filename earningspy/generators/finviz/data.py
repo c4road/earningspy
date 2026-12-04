@@ -41,10 +41,12 @@ from earningspy.generators.finviz.constants import (
 )
 from earningspy.generators.finviz.helper_functions.error_handling import (
     FinvizColumnMismatch,
+    EarningsRangeIgnored,
     FinvizPartitionShortfall,
     NoResults,
     RowCapExceeded,
 )
+from earningspy.common.constants import FINVIZ_EARNINGS_DATE_KEY
 from earningspy.generators.finviz.utils import finviz_data_preprocessor
 
 logger = logging.getLogger(__name__)
@@ -214,6 +216,46 @@ def get_stocks_by_earnings_date(time_period, log_url=False):
 
     filter_code = earnings_filters[time_period]
     return _get_screener_data(filter_code, log_url=log_url)
+
+
+def earnings_range_filter(start, end):
+    """Finviz filter code for earnings dates from ``start`` to ``end``, both included."""
+    start, end = pd.Timestamp(start).normalize(), pd.Timestamp(end).normalize()
+    if end < start:
+        raise ValueError(f"Earnings range ends ({end.date()}) before it starts ({start.date()})")
+    return f"earningsdate_{start:%m-%d-%Y}x{end:%m-%d-%Y}"
+
+
+def get_stocks_by_earnings_range(start, end, log_url=False):
+    """Stocks whose earnings date falls from ``start`` to ``end``, both included.
+
+    Finviz lists only dates a company has confirmed. A range with no reporters
+    returns an empty frame. Finviz answers a filter it does not recognise with the
+    whole market, so every dated row must fall inside the range, or the fetch
+    raises ``EarningsRangeIgnored`` rather than return the wrong universe.
+
+    Returns the screener frame, like the scope fetches.
+    """
+    filter_code = earnings_range_filter(start, end)
+    try:
+        data = _get_screener_data(filter_code, log_url=log_url)
+    except NoResults:
+        return pd.DataFrame()
+    except (RowCapExceeded, FinvizPartitionShortfall) as exc:
+        # No range of reporters is this long; a screen this long is the whole market.
+        raise EarningsRangeIgnored(filter_code, None, None, detail=str(exc)) from exc
+    if data.empty or FINVIZ_EARNINGS_DATE_KEY not in data.columns:
+        return data
+    dates = pd.to_datetime(data[FINVIZ_EARNINGS_DATE_KEY], errors="coerce").dt.normalize()
+    lo, hi = pd.Timestamp(start).normalize(), pd.Timestamp(end).normalize()
+    outside = dates.notna() & ~dates.between(lo, hi)
+    if outside.any():
+        raise EarningsRangeIgnored(filter_code, int(outside.sum()), len(data))
+    undated = int(dates.isna().sum())
+    if undated:
+        logger.warning(f"{filter_code}: dropped {undated} row(s) with no earnings date")
+        data = data[dates.notna()]
+    return data
 
 
 def get_stocks_by_tickers(ticker_list, sort_column='marketcap'):
