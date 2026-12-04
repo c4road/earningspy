@@ -79,6 +79,17 @@ class RowCapExceeded(Exception):
         )
 
 
+class EarningsRangeIgnored(Exception):
+    """ Raise when an earnings date-range screen returns dates outside the range. """
+
+    def __init__(self, filter_string, outside, total_rows, detail=None):
+        found = (f"returned {outside} of {total_rows} rows outside its date range" if detail is None
+                 else f"is too long for a date range ({detail})")
+        super(EarningsRangeIgnored, self).__init__(
+            f"Screen {filter_string} {found}: Finviz did not apply the range filter."
+        )
+
+
 class FinvizPartitionShortfall(Exception):
     """ Raise when reading a long screen exchange by exchange misses too many of its rows. """
 

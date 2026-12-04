@@ -7,6 +7,7 @@ from earningspy.generators.finviz.data import (
     get_by_earnings_date, 
     get_by_tickers, 
     get_filters,
+    get_stocks_by_earnings_range,
 )
 
 from earningspy.calendars.utils import calendar_pre_formatter, days_left
@@ -58,6 +59,14 @@ class EarningSpy:
     @classmethod
     def get_this_month_earnings(cls, print_url: bool = False) -> pd.DataFrame:
         data = get_by_earnings_date(scope="this_month", print_url=print_url)
+        return cls._arrange(data)
+
+    @classmethod
+    def get_earnings_between(cls, start, end, print_url: bool = False) -> pd.DataFrame:
+        """Confirmed earnings from ``start`` to ``end``, both included; empty when none."""
+        data = get_stocks_by_earnings_range(start, end, log_url=print_url)
+        if data.empty:
+            return pd.DataFrame(columns=[DAYS_LEFT_KEY]).rename_axis(FINVIZ_EARNINGS_DATE_KEY)
         return cls._arrange(data)
 
     @classmethod
