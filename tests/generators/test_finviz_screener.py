@@ -75,6 +75,21 @@ def test_get_table_parses_grid_rows_and_bare_ticker():
     assert rows == [{"No.": "1", "Ticker": "GOOGL", "Price": "346.77", "Change": "1.30%"}]
 
 
+def test_dividend_yield_header_is_read_as_dividend():
+    """Since 2026-12 the grid labels the forward-yield column "Dividend Yield"; the
+    package keys on "Dividend", so without the alias the column is missing on every row."""
+    columns = [("row", "No."), ("ticker", "Ticker"), ("dividendYield", "Dividend Yield")]
+    page = _grid_page(columns, [["1", "KO", "2.87%"], ["2", "AMZN", "-"]])
+
+    headers = get_table_headers(html.fromstring(page))
+    rows = get_table(page, headers, 2)
+
+    assert headers == ["No.", "Ticker", "Dividend"]
+    assert "Dividend" in CUSTOM_TABLE_ALL_FIELDS_NEW
+    assert rows == [{"No.": "1", "Ticker": "KO", "Dividend": "2.87%"},
+                    {"No.": "2", "Ticker": "AMZN", "Dividend": "-"}]
+
+
 def test_get_table_headers_reads_full_label_not_short_label():
     """Since 2026-10 each grid header carries a short label next to the full one;
     reading all its text gave "Market CapMkt Cap" and emptied the column."""
