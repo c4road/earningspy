@@ -288,8 +288,10 @@ FINVIZ_KNOWN_ABSENT_COLUMNS = {
 
 # Grid-screener header labels mapped back to the table-screener labels the
 # rest of the package keys on.
+#   2026-12: Finviz relabelled "Dividend" (forward yield %) as "Dividend Yield".
 SCRAPED_HEADER_ALIASES = {
     'Change %': 'Change',
+    'Dividend Yield': 'Dividend',
 }
 
 TICKER_KEY = 'Ticker'
